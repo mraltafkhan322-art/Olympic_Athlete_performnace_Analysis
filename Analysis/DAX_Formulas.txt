@@ -1,0 +1,154 @@
+OLYMPIC ATHLETE PERFORMANCE ANALYSIS (1896-2016)
+DAX FORMULAS
+
+Source: measures and calculated columns extracted from the companion Power BI template (olympics_data.pbit).
+The suggested measures at the end are NOT part of the existing model; they are optional additions from the presentation.
+If the PBIX was edited after this template was made, compare these formulas with the current PBIX before treating this list as a complete match.
+
+TABLE NAME
+'olympic_athlete_performance_data'
+
+============================================================
+A. EXISTING MEASURES
+============================================================
+
+1) Sports per Athlete
+DISTINCTCOUNT ( 'olympic_athlete_performance_data'[Sport] )
+
+2) Average Sports per Athlete
+AVERAGEX (
+    VALUES ( 'olympic_athlete_performance_data'[ID] ),
+    CALCULATE (
+        DISTINCTCOUNT ( 'olympic_athlete_performance_data'[Sport] )
+    )
+)
+
+3) Editions per Athlete
+DISTINCTCOUNT ( 'olympic_athlete_performance_data'[Games] )
+
+4) Average Editions per Athlete
+AVERAGEX (
+    VALUES ( 'olympic_athlete_performance_data'[ID] ),
+    CALCULATE (
+        DISTINCTCOUNT ( 'olympic_athlete_performance_data'[Games] )
+    )
+)
+
+5) Official Medals
+CALCULATE (
+    COUNTROWS (
+        DISTINCT (
+            SELECTCOLUMNS (
+                FILTER (
+                    'olympic_athlete_performance_data',
+                    'olympic_athlete_performance_data'[Medal]
+                        IN { "Gold", "Silver", "Bronze" }
+                ),
+                "G", 'olympic_athlete_performance_data'[Games],
+                "N", 'olympic_athlete_performance_data'[NOC],
+                "E", 'olympic_athlete_performance_data'[Event],
+                "M", 'olympic_athlete_performance_data'[Medal]
+            )
+        )
+    )
+)
+
+6) Official Gold
+CALCULATE (
+    [Official Medals],
+    'olympic_athlete_performance_data'[Medal] = "Gold"
+)
+
+7) Official Silver
+CALCULATE (
+    [Official Medals],
+    'olympic_athlete_performance_data'[Medal] = "Silver"
+)
+
+8) Official Bronze
+CALCULATE (
+    [Official Medals],
+    'olympic_athlete_performance_data'[Medal] = "Bronze"
+)
+
+9) Average Age
+AVERAGE ( 'olympic_athlete_performance_data'[Age] )
+
+10) Medalist Athletes
+CALCULATE (
+    DISTINCTCOUNT ( 'olympic_athlete_performance_data'[ID] ),
+    'olympic_athlete_performance_data'[Medal]
+        IN { "Gold", "Silver", "Bronze" }
+)
+
+Additional existing measure in table Athlete_data:
+avg_age
+AVERAGE ( Athlete_data[Age] )
+
+============================================================
+B. EXISTING CALCULATED COLUMNS
+============================================================
+
+Table: 'olympic_athlete_performance_data'
+
+1) Age_Group
+SWITCH (
+    TRUE (),
+    ISBLANK ( 'olympic_athlete_performance_data'[Age] ), "Unknown",
+    'olympic_athlete_performance_data'[Age] < 20, "Under 20",
+    'olympic_athlete_performance_data'[Age] < 30, "20-29",
+    'olympic_athlete_performance_data'[Age] < 40, "30-39",
+    "40+"
+)
+
+2) Age_group_sort
+SWITCH (
+    TRUE (),
+    ISBLANK ( [Age] ), 5,
+    [Age] < 20, 1,
+    [Age] < 30, 2,
+    [Age] < 40, 3,
+    4
+)
+
+============================================================
+C. SUGGESTED MEASURES (OPTIONAL; NOT EXISTING MODEL MEASURES)
+============================================================
+
+1) Unique Athletes
+DISTINCTCOUNT ( 'olympic_athlete_performance_data'[ID] )
+
+2) Repeat Olympians
+COUNTROWS (
+    FILTER (
+        VALUES ( 'olympic_athlete_performance_data'[ID] ),
+        CALCULATE (
+            DISTINCTCOUNT ( 'olympic_athlete_performance_data'[Games] )
+        ) > 1
+    )
+)
+
+3) Athlete Medal Tally
+COUNTROWS (
+    SUMMARIZE (
+        FILTER (
+            'olympic_athlete_performance_data',
+            'olympic_athlete_performance_data'[Medal]
+                IN { "Gold", "Silver", "Bronze" }
+        ),
+        'olympic_athlete_performance_data'[ID],
+        'olympic_athlete_performance_data'[Games],
+        'olympic_athlete_performance_data'[Event],
+        'olympic_athlete_performance_data'[Medal]
+    )
+)
+
+============================================================
+D. IMPORTANT COUNTING NOTES
+============================================================
+
+- Official Medals deduplicates by Games + NOC + Event + Medal.
+- Athlete Medal Tally counts a medal entry for each athlete. In team events, every rostered athlete may receive a medal entry; this is a personal athlete tally, not the official medal count.
+- Average Age ignores blank ages (standard AVERAGE behavior); it does not fill missing ages.
+- Age_Group and Age_group_sort are calculated columns, not measures.
+- The model uses Gender in some Power Query steps while the source CSV column is Sex.
